@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Exam Companion</title>
+    <!-- Font Awesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <!-- Main CSS -->
+    <link rel="stylesheet" href="style4.css">
+</head>
+<body>
+
+    <!-- Navigation -->
+    <nav>
+        <div class="logo">
+            <i class="fas fa-brain"></i> ExamMate
+        </div>
+        <div class="nav-links">
+            <span id="user-id-display">ID: Loading...</span>
+            <button id="api-key-btn" title="Set Gemini API Key"><i class="fas fa-key"></i></button>
+            <button id="theme-toggle"><i class="fas fa-moon"></i></button>
+        </div>
+    </nav>
+
+    <!-- Main Container -->
+    <div class="container">
+        
+        <!-- Section 1: Analytics Dashboard -->
+        <section id="dashboard">
+            <h2><i class="fas fa-chart-line"></i> Progress Analytics</h2>
+            <div class="charts-container">
+                <div class="chart-card">
+                    <h3>Subject Mastery</h3>
+                    <canvas id="masteryChart"></canvas>
+                </div>
+                <div class="chart-card">
+                    <h3>Weekly Focus Areas</h3>
+                    <canvas id="focusChart"></canvas>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 2: Study Planner & Topics -->
+        <section id="planner">
+            <div class="section-header">
+                <h2><i class="fas fa-book-open"></i> Study Topics & Resources</h2>
+                <button id="add-task-btn" class="btn-primary"><i class="fas fa-plus"></i> New Task</button>
+            </div>
+            <div id="task-list" class="task-grid">
+                <!-- Tasks will be injected here by JS -->
+            </div>
+        </section>
+
+        <!-- Section 3: AI Chat Assistant -->
+        <section id="ai-chat">
+            <h2><i class="fas fa-robot"></i> AI Study Assistant (Gemini 2.0 Flash)</h2>
+            <div class="chat-container">
+                <div id="chat-box" class="chat-box">
+                    <div class="message bot-message">
+                        Hello! I'm powered by Gemini 2.0 Flash. I know your study plan. Ask me to quiz you, explain a topic, or summarize your notes!
+                    </div>
+                </div>
+                <div class="chat-input-area">
+                    <input type="text" id="user-input" placeholder="Ask a doubt or request a summary...">
+                    <button id="send-btn"><i class="fas fa-paper-plane"></i></button>
+                </div>
+            </div>
+        </section>
+
+    </div>
+
+    <!-- Modal for New Task -->
+    <div id="task-modal" class="modal">
+        <div class="modal-content">
+            <span class="close-modal">&times;</span>
+            <h3>Add New Study Topic</h3>
+            <form id="task-form">
+                <label>Subject / Topic Name</label>
+                <input type="text" id="topic-name" required placeholder="e.g., Quantum Physics">
+                
+                <label>Context / Instructions for AI</label>
+                <textarea id="topic-desc" rows="3" placeholder="What specifically do you need to study about this?"></textarea>
+                
+                <label>Reference Material (PDF/Notes)</label>
+                <input type="file" id="topic-file" accept=".pdf,.doc,.docx,.txt">
+                
+                <button type="submit" class="btn-primary">Save to Device</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer>
+        <div class="footer-content">
+            <p>&copy; 2026 AI Exam Companion. All data stored locally.</p>
+            <div class="socials">
+                <a href="#"><i class="fab fa-twitter"></i></a>
+                <a href="#"><i class="fab fa-github"></i></a>
+                <a href="#"><i class="fab fa-linkedin"></i></a>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Chart.js Library -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Main Script -->
+    <script src="script4.js"></script>
+</body>
+</html>
