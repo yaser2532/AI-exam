@@ -10,15 +10,111 @@ document.addEventListener('DOMContentLoaded', () => {
     // Data Store Initialization
     let tasks = JSON.parse(localStorage.getItem('examApp_tasks')) || [];
     
-    // API Key Handling
+    // API Key & Admin Auth Handling
     const apiKeyBtn = document.getElementById('api-key-btn');
+    let adminToken = sessionStorage.getItem('adminToken'); // Session only, cleared on browser close
+    
     apiKeyBtn.addEventListener('click', () => {
-        const key = prompt("Please enter your Google Gemini API Key:", localStorage.getItem('examApp_apiKey') || '');
-        if (key) {
-            localStorage.setItem('examApp_apiKey', key);
-            alert("API Key saved securely to your device.");
+        if (adminToken) {
+            // Admin is logged in
+            showAdminPanel();
+        } else {
+            // Request admin login
+            const password = prompt("🔐 Enter Admin Password to manage API keys:");
+            if (password) {
+                loginAdmin(password);
+            }
         }
     });
+
+    async function loginAdmin(password) {
+        try {
+            const response = await fetch('http://localhost:3000/admin/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ password })
+            });
+
+            const data = await response.json();
+            if (data.success) {
+                adminToken = data.token;
+                sessionStorage.setItem('adminToken', adminToken);
+                sessionStorage.removeItem('examApp_apiKey'); // Clear any old API keys from localStorage
+                alert("✅ Admin logged in! Token stored securely (session only).");
+                showAdminPanel();
+            } else {
+                alert("❌ Invalid password");
+            }
+        } catch (error) {
+            alert("Connection error: Is the server running on http://localhost:3000?");
+            console.error(error);
+        }
+    }
+
+    function showAdminPanel() {
+        const action = prompt(
+            "Admin Panel\n\n1. View API Keys\n2. Set User API Key\n3. Logout\n\nEnter action number:",
+            "1"
+        );
+
+        if (action === "1") {
+            fetchApiKeys();
+        } else if (action === "2") {
+            const targetUserId = prompt("Enter User ID:");
+            const newApiKey = prompt("Enter API Key for this user:");
+            const rateLimit = parseInt(prompt("Enter rate limit (requests per 15 min):", "100"));
+            if (targetUserId && newApiKey) {
+                setUserApiKey(targetUserId, newApiKey, rateLimit);
+            }
+        } else if (action === "3") {
+            adminToken = null;
+            sessionStorage.removeItem('adminToken');
+            alert("Logged out");
+        }
+    }
+
+    async function fetchApiKeys() {
+        try {
+            const response = await fetch('http://localhost:3000/admin/api-keys', {
+                method: 'GET',
+                headers: { 'x-admin-token': adminToken }
+            });
+
+            const data = await response.json();
+            if (data.success) {
+                console.log("API Keys:", data.keys);
+                alert("API Keys:\n\n" + JSON.stringify(data.keys, null, 2));
+            } else {
+                alert("Error: " + data.message);
+            }
+        } catch (error) {
+            alert("Connection error");
+            console.error(error);
+        }
+    }
+
+    async function setUserApiKey(targetUserId, apiKey, rateLimit) {
+        try {
+            const response = await fetch('http://localhost:3000/admin/set-api-key', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'x-admin-token': adminToken
+                },
+                body: JSON.stringify({ userId: targetUserId, apiKey, rateLimit })
+            });
+
+            const data = await response.json();
+            if (data.success) {
+                alert("✅ API key set: " + data.message);
+            } else {
+                alert("❌ Error: " + data.message);
+            }
+        } catch (error) {
+            alert("Connection error");
+            console.error(error);
+        }
+    }
 
     // 2. Theme Toggling
     const themeBtn = document.getElementById('theme-toggle');
@@ -163,19 +259,12 @@ document.addEventListener('DOMContentLoaded', () => {
         const text = chatInput.value.trim();
         if (!text) return;
 
-        // 1. Check for API Key
-        const apiKey = localStorage.getItem('examApp_apiKey');
-        if (!apiKey) {
-            alert("Please set your Gemini API Key in the top navigation bar first.");
-            return;
-        }
-
-        // 2. Display User Message
+        // Display User Message
         addMessage(text, true);
         chatInput.value = '';
         addMessage('<i class="fas fa-spinner fa-spin"></i> Thinking...', false);
 
-        // 3. Construct Context from Tasks
+        // Construct Context from Tasks
         const taskContext = tasks.map(t => 
             `- Topic: ${t.topic}, Context: ${t.desc}, Reference File: ${t.file}, Mastery: ${t.score}%`
         ).join('\n');
@@ -189,21 +278,19 @@ document.addEventListener('DOMContentLoaded', () => {
             If they ask for a revision plan, prioritize topics with low mastery scores.
             If the answer requires external knowledge, provide a simple explanation and suggest a Google Search.
             Always provide a Google Search link at the end of your explanation like this: <br><a href="https://www.google.com/search?q=QUERY" target="_blank" class="search-link">Search Google</a>
-            
-            User Query: ${text}
         `;
 
-        // 4. Call Gemini API
+        // Call Backend API (NOT direct Gemini API)
         try {
-            const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`, {
+            const response = await fetch('http://localhost:3000/api/chat', {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json'
                 },
                 body: JSON.stringify({
-                    contents: [{
-                        parts: [{ text: systemPrompt }]
-                    }]
+                    userId: userId,
+                    message: text,
+                    context: systemPrompt
                 })
             });
 
@@ -212,19 +299,25 @@ document.addEventListener('DOMContentLoaded', () => {
             // Remove loading spinner
             chatBox.removeChild(chatBox.lastChild);
 
-            if (data.error) {
-                addMessage(`Error: ${data.error.message}`, false);
-            } else {
+            if (data.success) {
                 // Formatting Markdown to basic HTML (simple bolding/lines)
-                let aiText = data.candidates[0].content.parts[0].text;
+                let aiText = data.response;
                 aiText = aiText.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>'); // Bold
                 aiText = aiText.replace(/\n/g, '<br>'); // New lines
+                
+                // Show usage info if available
+                if (data.usageRemaining !== undefined) {
+                    aiText += `<br><br><small style="opacity:0.7;">📊 Requests remaining: ${data.usageRemaining}</small>`;
+                }
+                
                 addMessage(aiText, false);
+            } else {
+                addMessage(`❌ Error: ${data.message}`, false);
             }
 
         } catch (error) {
             chatBox.removeChild(chatBox.lastChild);
-            addMessage("Connection error. Please check your internet or API key.", false);
+            addMessage("⚠️ Connection error. Is the server running on http://localhost:3000?", false);
             console.error(error);
         }
     }
